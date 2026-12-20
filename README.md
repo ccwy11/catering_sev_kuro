@@ -93,3 +93,4 @@ Tables are created automatically on start. (Copying old SQLite data across is a 
 - Real brand colours, logos and photos (placeholders in `static/style.css` + `menu.py SHOPS`);
   see `docs/team_message_brand_assets.md`
 - Deployment, email/WhatsApp notifications, payment
+# catering_sev_kuro
