@@ -5,3 +5,4 @@ __pycache__/
 .DS_Store
 # Ignore everything inside the data folder
 data/*
+.claude/
