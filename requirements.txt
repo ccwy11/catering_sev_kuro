@@ -4,3 +4,5 @@ openpyxl>=3.1   # reads the published Google Sheet (.xlsx)
 certifi
 # for Neon / Postgres later:
 # psycopg[binary]>=3.1
+
+gunicorn
