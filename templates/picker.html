@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit order' if order else 'Pick your lunch' }}{% endblock %}
+{% block body %}
+<section style="padding-top:22px">
+  {% if back_url %}<a class="small muted" href="{{ back_url }}">← Back to group order</a>{% endif %}
+  <h1 style="margin-top:6px">{% if order %}Edit order <span class="num">{{ '%02d' % order.pickup_no }}</span>{% elif as_organiser %}Add a person{% else %}Pick your lunch 🍱{% endif %}</h1>
+  <p class="muted">{{ ev.company or ev.contact_name }} · delivery {{ delivery|dt }} · changes close {{ cutoff|dt }}</p>
+  <div id="already" class="flash ok" hidden></div>
+</section>
+
+<div class="card" style="margin-top:6px">
+  <label for="pname" style="margin-top:0">{{ "Person's name" if as_organiser else 'Your name' }} <span class="req">*</span> <span class="muted small" style="font-weight:400">(printed on the bag label)</span></label>
+  <input id="pname" maxlength="120" placeholder="e.g. Amy Chan" value="{{ order.person_name if order else '' }}" autocomplete="{{ 'off' if as_organiser else 'name' }}">
+</div>
+
+<div id="sections"></div>
+
+<div class="card">
+  <label for="pnote" style="margin-top:0">Note for the kitchen <span class="muted small" style="font-weight:400">(allergies, no spring onion…)</span></label>
+  <textarea id="pnote" maxlength="500">{{ order.note if order and order.note else '' }}</textarea>
+</div>
+
+<div class="basket">
+  <div class="spread">
+    <div>
+      <div id="bsum" class="lines">Nothing picked yet</div>
+      <div id="berr" class="err" hidden></div>
+      {% if menu_data.budget %}<div id="bbudget" class="small muted"></div>{% endif %}
+    </div>
+    <div class="row">
+      {% if SHOW_PRICES %}<b id="btotal" style="font-size:18px">$0</b>{% endif %}
+      <button id="save" class="btn primary">{{ 'Save changes' if order else 'Save my order' }}</button>
+    </div>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <div class="dlg-head"><h2 id="dlg-title" style="margin:0"></h2><div id="dlg-desc" class="muted small"></div></div>
+  <div class="dlg-body" id="dlg-body"></div>
+  <div class="dlg-foot row" style="justify-content:space-between">
+    <button class="btn ghost" type="button" id="dlg-cancel">Cancel</button>
+    <div class="row"><button class="btn ghost" type="button" id="dlg-remove" hidden>Remove</button><button class="btn primary" type="button" id="dlg-ok">Add</button></div>
+  </div>
+</dialog>
+
+<script type="application/json" id="menu-data">{{ menu_data|tojson }}</script>
+<script type="application/json" id="cfg">{{ {
+  'saveUrl': save_url,
+  'showPrices': SHOW_PRICES,
+  'order': {'name': order.person_name, 'note': order.note, 'lines': order.lines} if order else None,
+  'joinCode': (ev.public_code if not as_organiser and not order else None),
+}|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='picker.js') }}"></script>{% endblock %}

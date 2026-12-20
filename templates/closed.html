@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Orders closed{% endblock %}
+{% block body %}
+<section class="card done" style="margin-top:28px">
+  <h1>Orders are closed</h1>
+  {% if ev.status == 'cancelled' %}
+    <p class="muted">This group order has been cancelled.</p>
+  {% else %}
+    <p class="muted">Changes for this group order closed on {{ cutoff|dt }} so the kitchen can prepare. Please contact {{ ev.contact_name }} if something is urgent.</p>
+  {% endif %}
+  {% if back_url %}<a class="btn ghost" href="{{ back_url }}">← Back</a>{% endif %}
+</section>
+{% endblock %}

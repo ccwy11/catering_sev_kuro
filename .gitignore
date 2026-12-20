@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.db
+.env
+.DS_Store
+# Ignore everything inside the data folder
+data/*

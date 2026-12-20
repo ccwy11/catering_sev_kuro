@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Group Catering{% endblock %} · SEVENS × KURO KARE</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="brand" href="{{ url_for('enquiry') }}"><span class="s">SEVENS</span><span class="x">×</span><span class="k">KURO KARE</span></a>
+      <span class="sub">Group Catering · 團體訂餐</span>
+    </div>
+  </header>
+  <div class="stripe"></div>
+  <main class="wrap">
+    {% with msgs = get_flashed_messages(with_categories=true) %}
+      {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+    {% endwith %}
+    {% block body %}{% endblock %}
+  </main>
+  <footer class="wrap small muted" style="padding:30px 18px 40px">BaseHall 02 · Jardine House, Central</footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

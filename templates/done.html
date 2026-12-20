@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}You're in!{% endblock %}
+{% block body %}
+<section class="card done" style="margin-top:28px">
+  <div class="muted small" style="text-transform:uppercase;letter-spacing:.1em;font-weight:700">Your bag number</div>
+  <div style="margin:14px 0"><span class="num big">{{ '%02d' % order.pickup_no }}</span></div>
+  <h1>Thanks, {{ order.person_name }}!</h1>
+  <p class="muted">Look for <b>#{{ '%02d' % order.pickup_no }}</b> when lunch arrives on {{ ev.delivery_date|date_nice }}.</p>
+  <div style="text-align:left;max-width:420px;margin:18px auto">
+    {% for l in order.lines %}
+      <div class="sum-line"><span><span class="tag {{ l.shop }}">{{ SHOPS[l.shop].label }}</span> {{ l.name }}{% if l.options %}<br><span class="small muted">{{ option_text(l) }}</span>{% endif %}</span>
+      {% if SHOW_PRICES %}<span class="muted">{{ money(l.price) }}</span>{% endif %}</div>
+    {% endfor %}
+    {% if order.note %}<p class="small muted">📝 {{ order.note }}</p>{% endif %}
+  </div>
+  {% if not locked %}
+    <p class="small">Need to change something? You can edit until <b>{{ cutoff|dt }}</b>. Save this link:</p>
+    <div class="sharebox" style="max-width:520px;margin:0 auto">
+      <input id="editurl" value="{{ edit_url }}" readonly onclick="this.select()">
+      <button class="btn small" type="button" onclick="navigator.clipboard.writeText(document.getElementById('editurl').value);this.textContent='Copied ✓'">Copy</button>
+    </div>
+    <p style="margin-top:16px"><a class="btn ghost" href="{{ edit_url }}">Edit my order</a></p>
+  {% endif %}
+</section>
+<script>
+  try {
+    localStorage.setItem({{ ('order:' ~ ev.public_code)|tojson }}, JSON.stringify({
+      url: {{ edit_url|tojson }}, no: {{ order.pickup_no }}, name: {{ order.person_name|tojson }}
+    }));
+  } catch (e) {}
+</script>
+{% endblock %}

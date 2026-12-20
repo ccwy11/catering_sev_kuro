@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Team dashboard{% endblock %}
+{% block body %}
+<div class="spread" style="padding-top:22px">
+  <h1 style="margin:0">Group orders</h1>
+  <a class="small muted" href="{{ url_for('ops_logout') }}">Log out</a>
+</div>
+
+<section class="card">
+  <div class="spread">
+    <div>
+      <h3 style="margin:0">Menu</h3>
+      <div class="small muted">{{ item_count }} items from <b>{{ menu_info.source }}</b> · loaded {{ menu_info.loaded_at }}</div>
+      {% if menu_error %}<div class="small err">Last refresh failed: {{ menu_error }}</div>{% endif %}
+    </div>
+    <form method="post" action="{{ url_for('ops_refresh_menu') }}"><button class="btn green small">↻ Refresh menu from sheet</button></form>
+  </div>
+</section>
+
+{% macro table(rows) %}
+<table class="orders">
+  <thead><tr><th>Delivery</th><th>Customer</th><th class="hide-sm">Address</th><th>Orders</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for e in rows %}
+    <tr>
+      <td><b>{{ e.delivery_date|date_nice }}</b><br><span class="small muted">{{ e.delivery_time }} · closes {{ e.cutoff.strftime('%d %b %H:%M') }}</span></td>
+      <td><b>{{ e.company or '—' }}</b><br><span class="small">{{ e.contact_name }} · {{ e.phone }}</span><br><span class="small muted">{{ e.public_code }}{% if e.mode %} · {{ 'team picks' if e.mode == 'organise' else 'organiser enters' }}{% endif %}</span></td>
+      <td class="hide-sm small">{{ e.address }}</td>
+      <td><b>{{ e.order_count }}</b> / {{ e.headcount }}</td>
+      <td>
+        <span class="pill {{ 'locked' if e.locked and e.status != 'cancelled' else e.status }}">{{ 'Locked' if e.locked and e.status != 'cancelled' else e.status|title }}</span>
+        <form method="post" action="{{ url_for('ops_status', eid=e.id) }}" style="margin-top:6px">
+          <select name="status" onchange="this.form.submit()" style="padding:4px 6px;font-size:12px">
+            {% for s in ['open', 'confirmed', 'cancelled'] %}<option value="{{ s }}" {{ 'selected' if s == e.status }}>{{ s|title }}</option>{% endfor %}
+          </select>
+        </form>
+      </td>
+      <td style="white-space:nowrap">
+        <a class="btn small" href="{{ url_for('ops_print', eid=e.id) }}" target="_blank">🖨 Print</a>
+        <a class="btn ghost small" href="{{ url_for('organiser', token=e.admin_token) }}" target="_blank">Open</a>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="muted">Nothing here yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+
+<section class="card"><h2>Upcoming</h2>{{ table(upcoming) }}</section>
+{% if past %}<section class="card"><details><summary>Past ({{ past|length }})</summary>{{ table(past) }}</details></section>{% endif %}
+{% endblock %}

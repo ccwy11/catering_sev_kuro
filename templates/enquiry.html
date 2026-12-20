@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Plan a group order{% endblock %}
+{% block body %}
+<section class="hero">
+  <h1>Lunch for the whole team, <span>without the spreadsheet.</span></h1>
+  <p class="muted">Tell us when and where. You get one link to share, everyone picks their own set, and every bag arrives with a number and a name on it.</p>
+  <div class="duo">
+    <div class="shopcard sevens"><b>SEVENS</b><small>{{ SHOPS.sevens.tagline }}</small></div>
+    <div class="shopcard kuro"><b>KURO KARE</b><small>{{ SHOPS.kuro.tagline }}</small></div>
+  </div>
+  <div class="steps">
+    <div class="step"><b>1</b><br>Fill in your event details below</div>
+    <div class="step"><b>2</b><br>Share the link with your team, or order for everyone yourself</div>
+    <div class="step"><b>3</b><br>Change anything until {{ CUTOFF_HOURS }}h before delivery</div>
+  </div>
+</section>
+
+<form method="post" class="card" novalidate>
+  <h2>Event details</h2>
+  {% for e in errors %}<div class="flash error">{{ e }}</div>{% endfor %}
+  <div class="grid2">
+    <div><label>Company / team</label><input name="company" value="{{ form.company or '' }}" placeholder="e.g. Acme Ltd, Marketing"></div>
+    <div><label>Number of people <span class="req">*</span></label><input name="headcount" type="number" min="1" inputmode="numeric" value="{{ form.headcount or '' }}" required></div>
+    <div><label>Delivery date <span class="req">*</span></label><input name="delivery_date" type="date" min="{{ min_date }}" value="{{ form.delivery_date or '' }}" required></div>
+    <div><label>Delivery time <span class="req">*</span></label><input name="delivery_time" type="time" step="900" value="{{ form.delivery_time or '12:30' }}" required></div>
+  </div>
+  <label>Delivery address <span class="req">*</span></label>
+  <textarea name="address" placeholder="Floor / unit, building, street, district" required>{{ form.address or '' }}</textarea>
+  <div class="grid2">
+    <div><label>Contact name <span class="req">*</span></label><input name="contact_name" value="{{ form.contact_name or '' }}" autocomplete="name" required></div>
+    <div><label>Phone / WhatsApp <span class="req">*</span></label><input name="phone" type="tel" value="{{ form.phone or '' }}" autocomplete="tel" required></div>
+  </div>
+  <label>Email</label><input name="email" type="email" value="{{ form.email or '' }}" autocomplete="email">
+  <label>Anything we should know?</label>
+  <textarea name="notes" placeholder="Allergies, access instructions, receipt details…">{{ form.notes or '' }}</textarea>
+  <p class="small muted">Orders close {{ CUTOFF_HOURS }} hours before delivery. No payment is taken on this site.</p>
+  <button class="btn primary block" type="submit">Create my group order →</button>
+</form>
+{% endblock %}

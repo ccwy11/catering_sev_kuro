@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Print · {{ ev.company or ev.contact_name }} · {{ ev.delivery_date }}</title>
+<style>
+  @page { size: A4; margin: 12mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font: 12px/1.4 -apple-system, "Segoe UI", "Noto Sans TC", "PingFang HK", Arial, sans-serif; color: #111; margin: 0; background: #ddd; }
+  .page { background: #fff; width: 210mm; min-height: 297mm; margin: 10px auto; padding: 12mm; }
+  @media print {
+    body { background: #fff; }
+    .page { margin: 0; width: auto; min-height: 0; padding: 0; break-after: page; }
+    .page:last-child { break-after: auto; }
+    .noprint { display: none !important; }
+  }
+  .toolbar { position: sticky; top: 0; background: #2a2420; color: #fff; padding: 10px; text-align: center; z-index: 2; }
+  .toolbar button { font: inherit; font-weight: 700; padding: 8px 16px; border-radius: 999px; border: 0; cursor: pointer; margin: 0 4px; }
+  .toolbar label { font-size: 13px; margin: 0 8px; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 16px; margin: 14px 0 6px; padding-bottom: 4px; border-bottom: 2px solid #111; }
+  .hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 3px solid #111; padding-bottom: 8px; margin-bottom: 8px; }
+  .meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 14px; margin: 8px 0; }
+  .meta span { display: block; font-size: 9px; text-transform: uppercase; letter-spacing: .08em; color: #666; }
+  .meta b { font-size: 13px; }
+  .warn { border: 2px solid #c0392b; color: #c0392b; padding: 6px 10px; font-weight: 700; margin: 6px 0; }
+  .shopbar { color: #fff; padding: 8px 12px; font-size: 20px; font-weight: 800; letter-spacing: .06em; display: flex; justify-content: space-between; }
+  .shopbar.sevens { background: #2f7d4f; }
+  .shopbar.kuro { background: #2a2420; }
+  .shopbar.kuro .lbl { color: #f3a94a; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border-bottom: 1px solid #ccc; padding: 5px 6px; text-align: left; vertical-align: top; }
+  th { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: #555; border-bottom: 2px solid #111; }
+  td.q { font-size: 18px; font-weight: 800; width: 50px; text-align: center; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .comp td.q { font-size: 14px; width: 40px; }
+  .tag { display: inline-block; font-size: 9px; font-weight: 800; color: #fff; padding: 1px 5px; border-radius: 3px; margin-right: 3px; }
+  .tag.sevens { background: #2f7d4f; }
+  .tag.kuro { background: #c9730c; }
+  .opts { color: #555; font-size: 11px; }
+  .box { width: 16px; height: 16px; border: 1.5px solid #111; display: inline-block; }
+  .no { font-weight: 800; font-size: 16px; }
+  .labels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; }
+  .label { border: 1px dashed #999; padding: 8px; height: 60mm; display: flex; flex-direction: column; break-inside: avoid; overflow: hidden; }
+  .label .big { font-size: 44px; font-weight: 900; line-height: 1; letter-spacing: -.03em; }
+  .label .nm { font-size: 16px; font-weight: 800; margin: 2px 0 4px; }
+  .label .it { font-size: 10.5px; line-height: 1.3; }
+  .label .ft { margin-top: auto; font-size: 9px; color: #555; display: flex; justify-content: space-between; border-top: 1px solid #ddd; padding-top: 3px; }
+  .label .bar { height: 6px; margin: -8px -8px 6px; display: flex; }
+  .label .bar i { flex: 1; }
+  .muted { color: #666; }
+  .hide-prices .price { display: none; }
+</style>
+</head>
+<body>
+<div class="toolbar noprint">
+  <button onclick="window.print()">🖨 Print</button>
+  <label><input type="checkbox" id="pp" onchange="document.body.classList.toggle('hide-prices', !this.checked)" checked> Show prices</label>
+  <label><input type="checkbox" checked onchange="document.querySelectorAll('.p-labels').forEach(e=>e.hidden=!this.checked)"> Labels</label>
+</div>
+
+{% macro header(title) %}
+<div class="hd">
+  <div>
+    <div class="muted" style="font-size:10px;letter-spacing:.1em;text-transform:uppercase">SEVENS × KURO KARE · Group catering · {{ title }}</div>
+    <h1>{{ ev.company or ev.contact_name }} <span class="muted" style="font-size:14px">#{{ ev.public_code }}</span></h1>
+  </div>
+  <div style="text-align:right">
+    <div style="font-size:18px;font-weight:800">{{ delivery.strftime('%a %d %b') }}</div>
+    <div style="font-size:24px;font-weight:900">{{ delivery.strftime('%H:%M') }}</div>
+  </div>
+</div>
+{% endmacro %}
+
+<!-- ── PAGE 1: overview + packing list ─────────────────────────────── -->
+<div class="page">
+  {{ header('Overview & packing list') }}
+  <div class="meta">
+    <div><span>Contact</span><b>{{ ev.contact_name }}</b><br>{{ ev.phone }}</div>
+    <div style="grid-column: span 2"><span>Deliver to</span><b>{{ ev.address }}</b></div>
+    <div><span>Bags</span><b>{{ orders|length }}</b> <span style="display:inline">of {{ ev.headcount }} pax</span></div>
+    <div><span>Status</span><b>{{ ev.status|title }}{% if locked %} · locked{% endif %}</b></div>
+    {% for sid, s in summary.items() %}<div><span>{{ s.shop.label }} items</span><b>{{ s.count }}</b><span class="price" style="display:inline"> · {{ money(s.subtotal) }}</span></div>{% endfor %}
+    <div class="price"><span>Est. total</span><b>{{ money(grand_total) }}</b></div>
+  </div>
+  {% if ev.notes %}<div style="margin:6px 0"><b>Customer notes:</b> {{ ev.notes }}</div>{% endif %}
+  {% if not locked %}<div class="warn">⚠ Still open: customers can change orders until {{ cutoff|dt }}. Reprint after the cut-off.</div>{% endif %}
+  {% if changed_after_confirm %}<div class="warn">⚠ Orders changed after the customer confirmed.</div>{% endif %}
+
+  <h2>Packing list</h2>
+  <table>
+    <thead><tr><th style="width:44px">#</th><th>Name</th><th>Items</th><th class="price" style="width:60px">Price</th><th style="width:40px">Packed</th></tr></thead>
+    <tbody>
+    {% for o in orders %}
+      <tr>
+        <td class="no">{{ '%02d' % o.pickup_no }}</td>
+        <td><b>{{ o.person_name }}</b></td>
+        <td>
+          {% for l in o.lines %}<div><span class="tag {{ l.shop }}">{{ 'S' if l.shop == 'sevens' else 'K' }}</span>{{ l.name }}{% if l.options %} <span class="opts">— {{ option_text(l) }}</span>{% endif %}</div>{% endfor %}
+          {% if o.note %}<div style="font-weight:700">📝 {{ o.note }}</div>{% endif %}
+        </td>
+        <td class="price">{{ money(o.total) }}</td>
+        <td><span class="box"></span></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="muted">No orders.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if shared %}
+  <h2>For the table (packed separately, not in bags)</h2>
+  <table>
+    <thead><tr><th style="width:44px">Qty</th><th>Item</th><th class="price" style="width:60px">Price</th><th style="width:40px">Packed</th></tr></thead>
+    <tbody>
+    {% for l in shared %}
+      <tr><td class="no">{{ l.qty }}</td><td><span class="tag {{ l.shop }}">{{ 'S' if l.shop == 'sevens' else 'K' }}</span><b>{{ l.name }}</b> {{ l.name_zh }}</td>
+        <td class="price">{{ money(l.subtotal) }}</td><td><span class="box"></span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  <p class="muted" style="font-size:9px;margin-top:10px">Printed {{ printed_at|dt }}</p>
+</div>
+
+<!-- ── PAGE 2+: one kitchen sheet per brand ───────────────────────── -->
+{% for sid, s in summary.items() if s.count %}
+<div class="page">
+  {{ header('Kitchen sheet') }}
+  <div class="shopbar {{ sid }}"><span class="lbl">{{ s.shop.label }}</span><span>{{ s.count }} items</span></div>
+
+  <h2>Totals to prepare</h2>
+  <table>
+    <thead><tr><th>Qty</th><th>Item</th><th>Category</th></tr></thead>
+    <tbody>{% for it in s['items'] %}<tr><td class="q">{{ it.qty }}</td><td style="font-size:14px"><b>{{ it.name }}</b>{% if it.kind == 'share' %} <span class="tag" style="background:#555">TABLE</span>{% endif %}{% if it.name_zh %} <span style="font-weight:600">{{ it.name_zh }}</span>{% endif %}</td><td class="muted">{{ it.category }}</td></tr>{% endfor %}</tbody>
+  </table>
+
+  {% if s.configs or s.components %}
+  <div class="cols">
+    {% if s.configs %}
+    <div>
+      <h2>Set combinations</h2>
+      <table><tbody>
+        {% for name, txt, q in s.configs %}<tr><td class="q">{{ q }}</td><td><b>{{ name }}</b><div class="opts">{{ txt }}</div></td></tr>{% endfor %}
+      </tbody></table>
+    </div>
+    {% endif %}
+    {% if s.components %}
+    <div>
+      <h2>Components (batch prep)</h2>
+      {% for g, counts in s.components %}
+        <div style="font-weight:800;margin:8px 0 2px">{{ g }}</div>
+        <table class="comp"><tbody>{% for n, q in counts %}<tr><td class="q">{{ q }}</td><td>{{ n }}</td></tr>{% endfor %}</tbody></table>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% set notes = [] %}{% for o in orders if o.note and sid in (o.lines|map(attribute='shop')|list) %}{% set _ = notes.append(o) %}{% endfor %}
+  {% if notes %}
+  <h2>Notes from customers</h2>
+  {% for o in notes %}<div><b>#{{ '%02d' % o.pickup_no }} {{ o.person_name }}:</b> {{ o.note }}</div>{% endfor %}
+  {% endif %}
+</div>
+{% endfor %}
+
+<!-- ── LABELS: cut and stick on each bag ──────────────────────────── -->
+{% set label_rows = (['TABLE'] if shared else []) + orders %}
+{% for chunk in label_rows|batch(12) %}
+<div class="page p-labels">
+  {% if loop.first %}<div class="noprint muted" style="margin-bottom:6px">Labels: 12 per page, cut along the dashed lines.</div>{% endif %}
+  <div class="labels">
+    {% for o in chunk %}
+    {% if o == 'TABLE' %}
+    <div class="label">
+      <div class="bar">{% for sh in shared|map(attribute='shop')|unique %}<i style="background:{{ SHOPS[sh].color }}"></i>{% endfor %}</div>
+      <div class="big" style="font-size:34px">TABLE</div>
+      <div class="nm">For sharing 分享</div>
+      <div class="it">{% for l in shared %}<div>{{ l.qty }} × {{ l.name_zh or l.name }} <span class="opts">{{ l.portion }}</span></div>{% endfor %}</div>
+      <div class="ft"><span>{{ ev.company or ev.contact_name }}</span><span>{{ delivery.strftime('%d %b %H:%M') }}</span></div>
+    </div>
+    {% else %}
+    {% set shops = o.lines|map(attribute='shop')|unique|list %}
+    <div class="label">
+      <div class="bar">{% for sh in shops %}<i style="background:{{ SHOPS[sh].color }}"></i>{% endfor %}</div>
+      <div class="big">#{{ '%02d' % o.pickup_no }}</div>
+      <div class="nm">{{ o.person_name }}</div>
+      <div class="it">
+        {% for l in o.lines %}<div><span class="tag {{ l.shop }}">{{ 'S' if l.shop == 'sevens' else 'K' }}</span>{{ l.name_zh or l.name }}{% if l.options %}<br><span class="opts">{{ option_text(l) }}</span>{% endif %}</div>{% endfor %}
+        {% if o.note %}<div style="font-weight:700">📝 {{ o.note|truncate(60) }}</div>{% endif %}
+      </div>
+      <div class="ft"><span>{{ ev.company or ev.contact_name }}</span><span>{{ delivery.strftime('%d %b %H:%M') }}</span></div>
+    </div>
+    {% endif %}
+    {% endfor %}
+  </div>
+</div>
+{% endfor %}
+</body>
+</html>
