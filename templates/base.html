@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Group Catering{% endblock %} · SEVENS × KURO KARE</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=STATIC_V) }}">
   {% block head %}{% endblock %}
 </head>
 <body>
@@ -17,7 +17,8 @@
   <div class="stripe"></div>
   <main class="wrap">
     {% with msgs = get_flashed_messages(with_categories=true) %}
-      {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+      {% if msgs %}<div class="toasts" role="status">{% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}<button type="button" aria-label="Close" onclick="this.parentElement.remove()">×</button></div>{% endfor %}</div>
+      <script>setTimeout(() => document.querySelectorAll('.toasts .flash.ok').forEach(e => e.remove()), 6000)</script>{% endif %}
     {% endwith %}
     {% block body %}{% endblock %}
   </main>

@@ -1,21 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Your group order{% endblock %}
-{% block scripts %}
-<script>
-  function step(btn, d) {
-    const inp = btn.parentElement.querySelector('input');
-    inp.value = Math.max(0, Math.min(99, (parseInt(inp.value) || 0) + d));
-    btn.closest('.share-item').classList.toggle('on', inp.value > 0);
-  }
-</script>
-{% endblock %}
 {% block body %}
 {% set pct = [100, (orders|length * 100 / ev.headcount)|round|int]|min %}
+{% set scope_label = {'all': 'Catering + regular menu', 'catering': 'Catering menu', 'regular': 'Regular menu'}[ev.menu_scope or 'all'] %}
+{% set shop_label = {'all': 'SEVENS + KURO KARE', 'sevens': 'SEVENS only', 'kuro': 'KURO KARE only'}[ev.shop_scope or 'all'] %}
 
 {% if is_new %}
 <div class="flash ok"><b>Your group order is ready.</b> Bookmark this page: it's your organiser link (only share it with co-organisers).</div>
 {% endif %}
 
+<!-- 1 · Event overview -->
 <section class="card">
   <div class="spread">
     <div>
@@ -30,86 +24,106 @@
   <div class="facts" style="margin-top:16px">
     <div class="fact"><span>Delivery</span><b>{{ delivery|dt }}</b></div>
     <div class="fact"><span>Changes close</span><b>{{ cutoff|dt }}</b></div>
-    {% if ev.budget_per_person %}<div class="fact"><span>Budget / person</span><b>{{ money(ev.budget_per_person) }}</b></div>{% endif %}
     <div class="fact"><span>People</span><b>{{ orders|length }} / {{ ev.headcount }} ordered</b></div>
     {% if SHOW_PRICES %}<div class="fact"><span>Estimated total</span><b>{{ money(grand_total) }}</b></div>{% endif %}
   </div>
   <div class="progress"><div style="width:{{ pct }}%"></div></div>
   <div class="small muted">📍 {{ ev.address }} · {{ ev.contact_name }} {{ ev.phone }}</div>
+  <div class="menu-chips">
+    <span>🍱 {{ scope_label }}</span><span>🏷 {{ shop_label }}</span>
+    <span>💰 {{ money(ev.budget_per_person) ~ ' / person' if ev.budget_per_person else 'No budget limit' }}</span>
+    {% if ev.hidden_items %}<span>🙈 {{ ev.hidden_items|length }} dishes hidden</span>{% endif %}
+  </div>
 </section>
 
+<!-- 2 · Event details & menu (one form) -->
 {% if not locked %}
-  {% if not ev.mode %}
-  <section class="card">
-    <h2>How would you like to order?</h2>
-    <form method="post" action="{{ url_for('set_mode', token=ev.admin_token) }}" class="choice">
-      <button name="mode" value="organise"><b>🔗 Let everyone pick</b><span class="muted small">Share one link. Each person picks their own set and gets a pickup number. You see everything here.</span></button>
-      <button name="mode" value="direct"><b>📝 I'll order for everyone</b><span class="muted small">Enter each person's choice yourself. Quick if you already know what they want.</span></button>
+<section class="card" id="details">
+  <details {{ 'open' if open_details }}>
+    <summary>Edit event details &amp; menu <span class="zh-h">活動資料及菜單</span></summary>
+    <form method="post" action="{{ url_for('update_details', token=ev.admin_token) }}">
+      <h3 class="form-h">Event</h3>
+      <div class="grid2">
+        <div><label>Company / team</label><input name="company" value="{{ ev.company or '' }}"></div>
+        <div><label>Number of people</label><input name="headcount" type="number" min="1" value="{{ ev.headcount }}"></div>
+        <div><label>Delivery date</label><input name="delivery_date" type="date" min="{{ min_date }}" value="{{ ev.delivery_date }}"></div>
+        <div><label>Delivery time</label><input name="delivery_time" type="time" step="900" value="{{ ev.delivery_time }}"></div>
+      </div>
+      <label>Delivery address</label><textarea name="address">{{ ev.address }}</textarea>
+      <div class="grid2">
+        <div><label>Contact name</label><input name="contact_name" value="{{ ev.contact_name }}"></div>
+        <div><label>Phone</label><input name="phone" value="{{ ev.phone }}"></div>
+      </div>
+      <label>Email</label><input name="email" value="{{ ev.email or '' }}">
+      <label>Notes</label><textarea name="notes">{{ ev.notes or '' }}</textarea>
+
+      <h3 class="form-h">Menu &amp; budget <span class="zh-h">菜單及預算</span></h3>
+      <p class="small muted" style="margin:0">What your team can pick from. Orders already placed are kept.</p>
+      {% with v = ev %}{% include "_menu_fields.html" %}{% endwith %}
+      <details style="margin-top:14px" {{ 'open' if ev.hidden_items }}>
+        <summary>Choose specific dishes{% if ev.hidden_items %} ({{ ev.hidden_items|length }} hidden){% endif %}</summary>
+        <input type="hidden" name="items_submitted" value="1">
+        <p class="small muted">Untick anything you don't want your team to see. If you change Menu or Brands above, save first to refresh this list.
+          <a href="#" onclick="document.querySelectorAll('.pick-items input').forEach(c=>c.checked=true);return false">Tick all</a></p>
+        <div class="pick-items">
+        {% for shop, cats in menu_choices %}
+          {% for cat, its in cats %}
+            <div class="cat"><span class="tag {{ shop.id }}">{{ shop.label }}</span>{{ cat }}</div>
+            {% for it in its %}
+              <input type="hidden" name="listed_item" value="{{ it.id }}">
+              <label class="chk"><input type="checkbox" name="show_item" value="{{ it.id }}" {{ '' if it.id in ev.hidden_items else 'checked' }}>
+                <span>{{ it.name }}{% if it.portion and it.portion != '1 pax' %} <span class="muted">({{ it.portion }})</span>{% endif %}{% if SHOW_PRICES %} <span class="muted">· {{ money(it.price) }}</span>{% endif %}</span></label>
+            {% endfor %}
+          {% endfor %}
+        {% endfor %}
+        </div>
+      </details>
+      <button class="btn" style="margin-top:14px">Save details &amp; menu</button>
     </form>
-  </section>
-  {% else %}
-  <section class="card" id="share">
-    <div class="spread">
-      <h2 style="margin:0">{{ 'Share with your team' if ev.mode == 'organise' else 'Add orders' }}</h2>
-      <a class="btn green small" href="{{ url_for('organiser_add', token=ev.admin_token) }}">+ Add a person</a>
-    </div>
-    <p class="muted small">Anyone with this link can add their own order until {{ cutoff|dt }}.</p>
-    <div class="sharebox">
-      <input id="joinurl" value="{{ join_url }}" readonly onclick="this.select()">
-      <button class="btn small" type="button" onclick="navigator.clipboard.writeText(document.getElementById('joinurl').value);this.textContent='Copied ✓'">Copy</button>
-    </div>
-    <div class="row" style="margin-top:10px">
-      <a class="btn ghost small" target="_blank" rel="noopener"
-         href="https://wa.me/?text={{ ('Lunch on ' ~ (ev.delivery_date|date_nice) ~ ' 🍱 pick your set from SEVENS or KURO KARE here before ' ~ (cutoff|dt) ~ ': ' ~ join_url)|urlencode }}">Share on WhatsApp</a>
-      {% if ev.mode == 'direct' %}<span class="small muted">You can still share the link with anyone who prefers to choose themselves.</span>{% endif %}
-    </div>
-  </section>
-  {% endif %}
+  </details>
+</section>
 {% endif %}
 
-<section class="card">
-  <div class="spread"><h2 style="margin:0">Orders</h2><span class="muted small">{{ orders|length }} of {{ ev.headcount }}</span></div>
-  {% if orders %}
-  <table class="orders">
-    <thead><tr><th>#</th><th>Name</th><th>Order</th>{% if SHOW_PRICES %}<th class="hide-sm">Price</th>{% endif %}<th></th></tr></thead>
-    <tbody>
-    {% for o in orders %}
-      <tr id="order-{{ o.pickup_no }}">
-        <td><span class="num">{{ '%02d' % o.pickup_no }}</span></td>
-        <td><b>{{ o.person_name }}</b>{% if o.added_by == 'organiser' %}<div class="small muted">added by organiser</div>{% endif %}</td>
-        <td>
-          {% for l in o.lines %}
-            <div><span class="tag {{ l.shop }}">{{ 'S' if l.shop == 'sevens' else 'K' }}</span> {{ l.name }}{% if l.options %}<div class="opts">{{ option_text(l) }}</div>{% endif %}</div>
-          {% endfor %}
-          {% if o.note %}<div class="opts">📝 {{ o.note }}</div>{% endif %}
-        </td>
-        {% if SHOW_PRICES %}<td class="hide-sm">{{ money(o.total) }}</td>{% endif %}
-        <td style="white-space:nowrap">
-          {% if not locked %}
-          <a class="btn ghost small" href="{{ url_for('organiser_edit', token=ev.admin_token, oid=o.id) }}">Edit</a>
-          <form method="post" action="{{ url_for('organiser_delete', token=ev.admin_token, oid=o.id) }}" style="display:inline" data-msg="Remove {{ o.person_name }}'s order (#{{ '%02d' % o.pickup_no }})?" onsubmit="return confirm(this.dataset.msg)">
-            <button class="btn ghost small" title="Remove">✕</button>
-          </form>
-          {% endif %}
-        </td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-  <p class="muted">No orders yet. {% if ev.mode == 'organise' %}Share the link above with your team.{% elif ev.mode %}Tap “Add a person” to start.{% endif %}</p>
+<!-- 3 · How to order (switchable) -->
+{% if not locked %}
+<section class="card" id="mode">
+  <h2>How would you like to order?</h2>
+  <form method="post" action="{{ url_for('set_mode', token=ev.admin_token) }}" class="choice">
+    <button name="mode" value="organise" class="{{ 'on' if ev.mode == 'organise' }}" aria-pressed="{{ 'true' if ev.mode == 'organise' else 'false' }}">
+      <b>🔗 Let everyone pick</b><span class="muted small">Share one link. Each person picks their own set and gets a bag number.</span></button>
+    <button name="mode" value="direct" class="{{ 'on' if ev.mode == 'direct' }}" aria-pressed="{{ 'true' if ev.mode == 'direct' else 'false' }}">
+      <b>📝 I'll order for everyone</b><span class="muted small">Enter each person's choice yourself, and add platters for the table.</span></button>
+  </form>
+
+  {% if ev.mode == 'organise' %}
+    <div id="share" style="margin-top:16px">
+      <p class="muted small">Anyone with this link can add their own order until {{ cutoff|dt }}.</p>
+      <div class="sharebox">
+        <input id="joinurl" value="{{ join_url }}" readonly onclick="this.select()">
+        <button class="btn small" type="button" onclick="navigator.clipboard.writeText(document.getElementById('joinurl').value);this.textContent='Copied ✓'">Copy</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <a class="btn ghost small" target="_blank" rel="noopener"
+           href="https://wa.me/?text={{ ('Lunch on ' ~ (ev.delivery_date|date_nice) ~ ' 🍱 pick your set here before ' ~ (cutoff|dt) ~ ': ' ~ join_url)|urlencode }}">Share on WhatsApp</a>
+        <a class="btn ghost small" href="{{ url_for('organiser_add', token=ev.admin_token) }}">+ Add a person yourself</a>
+      </div>
+    </div>
+  {% elif ev.mode == 'direct' %}
+    <div style="margin-top:16px"><a class="btn green" href="{{ url_for('organiser_add', token=ev.admin_token) }}">+ Add a person</a></div>
   {% endif %}
 </section>
+{% endif %}
 
-{% if share_items or shared %}
+<!-- 4 · For the table (order-for-everyone mode) -->
+{% if ev.mode == 'direct' or shared %}
 <section class="card" id="table">
   <div class="spread">
     <div><h2 style="margin:0">For the table <span class="zh-h">分享拼盤</span></h2>
     <div class="small muted">Platters to share, ordered once for the whole group (not in anyone's bag).</div></div>
     {% if SHOW_PRICES and shared %}<b>{{ money(shared_total) }}</b>{% endif %}
   </div>
-  {% if locked %}
-    {% for l in shared %}<div class="sum-line"><span>{{ l.qty }} × {{ l.name }}</span>{% if SHOW_PRICES %}<span class="muted">{{ money(l.subtotal) }}</span>{% endif %}</div>{% else %}<p class="muted">None.</p>{% endfor %}
+  {% if locked or not share_items %}
+    {% for l in shared %}<div class="sum-line"><span>{{ l.qty }} × {{ l.name }}</span>{% if SHOW_PRICES %}<span class="muted">{{ money(l.subtotal) }}</span>{% endif %}</div>{% else %}<p class="muted">No platters available for this menu.</p>{% endfor %}
   {% else %}
   <form method="post" action="{{ url_for('update_shared', token=ev.admin_token) }}">
     <div class="share-grid">
@@ -135,55 +149,52 @@
 </section>
 {% endif %}
 
-{% if not locked %}
-<section class="card" id="menu">
-  <h2>Menu &amp; budget <span class="zh-h">菜單及預算</span></h2>
-  <p class="small muted" style="margin-top:0">Choose what your team can pick from. Changes apply to new picks; orders already placed are kept.</p>
-  <form method="post" action="{{ url_for('update_menu_settings', token=ev.admin_token) }}">
-    <div class="grid2">
-      <div>
-        <label>Menu</label>
-        <select name="menu_scope">
-          {% for v, l in [('all', 'Catering + regular menu'), ('catering', 'Catering menu only'), ('regular', 'Regular menu only')] %}
-          <option value="{{ v }}" {{ 'selected' if ev.menu_scope == v }}>{{ l }}</option>{% endfor %}
-        </select>
-      </div>
-      <div>
-        <label>Brands</label>
-        <select name="shop_scope">
-          {% for v, l in [('all', 'SEVENS + KURO KARE'), ('sevens', 'SEVENS only'), ('kuro', 'KURO KARE only')] %}
-          <option value="{{ v }}" {{ 'selected' if ev.shop_scope == v }}>{{ l }}</option>{% endfor %}
-        </select>
-      </div>
-      <div>
-        <label>Budget per person (HKD)</label>
-        <input name="budget" type="number" min="0" step="1" inputmode="numeric" placeholder="No limit" value="{{ (ev.budget_per_person|int) if ev.budget_per_person else '' }}">
-      </div>
-    </div>
-    <details style="margin-top:14px" {{ 'open' if ev.hidden_items }}>
-      <summary>Choose specific dishes{% if ev.hidden_items %} ({{ ev.hidden_items|length }} hidden){% endif %}</summary>
-      <input type="hidden" name="items_submitted" value="1">
-      <p class="small muted">Untick anything you don't want your team to see. <a href="#" onclick="document.querySelectorAll('.pick-items input').forEach(c=>c.checked=true);return false">Tick all</a></p>
-      <div class="pick-items">
-      {% for shop, cats in menu_choices %}
-        {% for cat, its in cats %}
-          <div class="cat"><span class="tag {{ shop.id }}">{{ shop.label }}</span>{{ cat }}</div>
-          {% for it in its %}
-            <label class="chk"><input type="checkbox" name="show_item" value="{{ it.id }}" {{ '' if it.id in ev.hidden_items else 'checked' }}>
-              <span>{{ it.name }}{% if it.portion and it.portion != '1 pax' %} <span class="muted">({{ it.portion }})</span>{% endif %}{% if SHOW_PRICES %} <span class="muted">· {{ money(it.price) }}</span>{% endif %}</span></label>
+<!-- 5 · Orders (one bag number per person; filter by brand) -->
+<section class="card" id="orders">
+  <div class="spread"><h2 style="margin:0">Orders</h2><span class="muted small">{{ orders|length }} of {{ ev.headcount }}</span></div>
+  {% if orders %}
+  {% set brands_used = [] %}{% for o in orders %}{% for l in o.lines %}{% if l.shop not in brands_used %}{% set _ = brands_used.append(l.shop) %}{% endif %}{% endfor %}{% endfor %}
+  {% if brands_used|length > 1 %}
+  <div class="tabs" id="brandtabs" style="margin-top:10px">
+    <button type="button" class="on" data-brand="all">All bags</button>
+    {% for sid in SHOPS if sid in brands_used %}<button type="button" class="{{ sid }}" data-brand="{{ sid }}">{{ SHOPS[sid].label }} only</button>{% endfor %}
+  </div>
+  {% endif %}
+  <table class="orders">
+    <thead><tr><th>#</th><th>Name</th><th>Order</th>{% if SHOW_PRICES %}<th class="hide-sm">Price</th>{% endif %}<th></th></tr></thead>
+    <tbody>
+    {% for o in orders %}
+      <tr id="order-{{ o.pickup_no }}" data-shops="{{ o.lines|map(attribute='shop')|unique|join(' ') }}">
+        <td><span class="num">{{ '%02d' % o.pickup_no }}</span></td>
+        <td><b>{{ o.person_name }}</b>{% if o.added_by == 'organiser' %}<div class="small muted">added by organiser</div>{% endif %}</td>
+        <td>
+          {% for l in o.lines %}
+            <div data-shop="{{ l.shop }}"><span class="tag {{ l.shop }}">{{ 'S' if l.shop == 'sevens' else 'K' }}</span> {{ l.name }}{% if l.options %}<div class="opts">{{ option_text(l) }}</div>{% endif %}</div>
           {% endfor %}
-        {% endfor %}
-      {% endfor %}
-      </div>
-    </details>
-    <button class="btn" style="margin-top:14px">Save menu settings</button>
-  </form>
+          {% if o.note %}<div class="opts">📝 {{ o.note }}</div>{% endif %}
+        </td>
+        {% if SHOW_PRICES %}<td class="hide-sm">{{ money(o.total) }}</td>{% endif %}
+        <td style="white-space:nowrap">
+          {% if not locked %}
+          <a class="btn ghost small" href="{{ url_for('organiser_edit', token=ev.admin_token, oid=o.id) }}">Edit</a>
+          <form method="post" action="{{ url_for('organiser_delete', token=ev.admin_token, oid=o.id) }}" style="display:inline" data-msg="Remove {{ o.person_name }}'s order (#{{ '%02d' % o.pickup_no }})?" onsubmit="return confirm(this.dataset.msg)">
+            <button class="btn ghost small" title="Remove">✕</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No orders yet. {% if ev.mode == 'organise' %}Share the link above with your team.{% elif ev.mode %}Tap “Add a person” to start.{% else %}Choose how you'd like to order above.{% endif %}</p>
+  {% endif %}
 </section>
-{% endif %}
 
+<!-- 6 · Summary by brand + confirm -->
 {% if orders or shared %}
 <section class="card">
-  <h2>Summary</h2>
+  <h2>Summary <span class="zh-h">by brand</span></h2>
   {% for sid, s in summary.items() if s.count %}
     <div class="sum-shop {{ sid }}">
       <div class="spread"><h3 style="margin:0">{{ s.shop.label }}</h3>{% if SHOW_PRICES %}<b>{{ money(s.subtotal) }}</b>{% endif %}</div>
@@ -198,7 +209,7 @@
   {% if not locked %}
     {% if ev.status == 'confirmed' %}
       <div class="flash ok">✅ Confirmed. You can keep changing things until {{ cutoff|dt }}.{% if changed_after_confirm %} <b>Changes made since confirming are already saved; no need to confirm again.</b>{% endif %}</div>
-    {% else %}
+    {% elif orders %}
       <form method="post" action="{{ url_for('confirm', token=ev.admin_token) }}">
         <button class="btn primary block">Confirm order ({{ orders|length }} people)</button>
       </form>
@@ -207,28 +218,23 @@
   {% endif %}
 </section>
 {% endif %}
+{% endblock %}
 
-{% if not locked %}
-<section class="card">
-  <details>
-    <summary>Edit event details</summary>
-    <form method="post" action="{{ url_for('update_details', token=ev.admin_token) }}">
-      <div class="grid2">
-        <div><label>Company / team</label><input name="company" value="{{ ev.company or '' }}"></div>
-        <div><label>Number of people</label><input name="headcount" type="number" min="1" value="{{ ev.headcount }}"></div>
-        <div><label>Delivery date</label><input name="delivery_date" type="date" min="{{ min_date }}" value="{{ ev.delivery_date }}"></div>
-        <div><label>Delivery time</label><input name="delivery_time" type="time" step="900" value="{{ ev.delivery_time }}"></div>
-      </div>
-      <label>Delivery address</label><textarea name="address">{{ ev.address }}</textarea>
-      <div class="grid2">
-        <div><label>Contact name</label><input name="contact_name" value="{{ ev.contact_name }}"></div>
-        <div><label>Phone</label><input name="phone" value="{{ ev.phone }}"></div>
-      </div>
-      <label>Email</label><input name="email" value="{{ ev.email or '' }}">
-      <label>Notes</label><textarea name="notes">{{ ev.notes or '' }}</textarea>
-      <button class="btn" style="margin-top:12px">Save details</button>
-    </form>
-  </details>
-</section>
-{% endif %}
+{% block scripts %}
+<script>
+  function step(btn, d) {
+    const inp = btn.parentElement.querySelector('input');
+    inp.value = Math.max(0, Math.min(99, (parseInt(inp.value) || 0) + d));
+    btn.closest('.share-item').classList.toggle('on', inp.value > 0);
+  }
+  // Orders: show all bags, or only one brand's items (bag numbers stay the same)
+  document.querySelectorAll('#brandtabs button').forEach(b => b.addEventListener('click', () => {
+    const brand = b.dataset.brand;
+    document.querySelectorAll('#brandtabs button').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('#orders tbody tr').forEach(tr => {
+      tr.hidden = brand !== 'all' && !tr.dataset.shops.split(' ').includes(brand);
+      tr.querySelectorAll('[data-shop]').forEach(d => d.hidden = brand !== 'all' && d.dataset.shop !== brand);
+    });
+  }));
+</script>
 {% endblock %}

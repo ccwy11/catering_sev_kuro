@@ -1,3 +1,4 @@
+import json
 import os
 import secrets
 from pathlib import Path
@@ -68,9 +69,15 @@ def fmt_date(s):
     return datetime.strptime(s, "%Y-%m-%d").strftime("%a %d %b %Y")
 
 
+def static_version():
+    """Changes whenever CSS/JS change, so phones don't keep an old cached copy after a deploy."""
+    static = Path(__file__).parent / "static"
+    return str(int(max(f.stat().st_mtime for f in static.iterdir() if f.is_file())))
+
+
 @app.context_processor
 def inject():
-    return {"money": money, "SHOW_PRICES": SHOW_PRICES, "SHOPS": menu.SHOPS, "option_text": menu.option_text,
+    return {"STATIC_V": static_version(), "money": money, "SHOW_PRICES": SHOW_PRICES, "SHOPS": menu.SHOPS, "option_text": menu.option_text,
             "CUTOFF_HOURS": CUTOFF_HOURS}
 
 
@@ -110,7 +117,35 @@ def read_event_form(form):
                 errors.append(f"Delivery must be more than {CUTOFF_HOURS} hours from now so the team can order in time.")
         except ValueError:
             errors.append("Please enter a valid date and time.")
+    # menu & budget (part of the event details)
+    scope, shop = form.get("menu_scope", "all"), form.get("shop_scope", "all")
+    data["menu_scope"] = scope if scope in ("all", "catering", "regular") else "all"
+    data["shop_scope"] = shop if shop in ("all", "sevens", "kuro") else "all"
+    try:
+        data["budget_per_person"] = float(form.get("budget") or 0) or None
+    except ValueError:
+        errors.append("Budget must be a number (or leave it empty for no limit).")
     return data, errors
+
+
+def read_hidden_items(form, ev, data):
+    """Dishes the organiser unticked, limited to what the new menu/brand setting offers."""
+    probe = {**ev, **data, "hidden_items": []}
+    in_scope = [i["id"] for i in menu.person_items(probe, apply_hidden=False)]
+    if form.get("items_submitted"):
+        # Only dishes that were actually listed on the page can be unticked. Dishes that come into
+        # scope because Menu/Brands just changed weren't listed, so they start visible.
+        listed = set(form.getlist("listed_item"))
+        shown = set(form.getlist("show_item"))
+        return [i for i in in_scope if i in listed and i not in shown]
+    return [i for i in ev.get("hidden_items", []) if i in in_scope]
+
+
+def check_has_mains(ev, data, hidden):
+    probe = {**ev, **data, "hidden_items": hidden}
+    if not any(i["kind"] == "main" for i in menu.person_items(probe)):
+        return "With these menu settings there would be no mains to choose from. Please widen the menu or brands."
+    return None
 
 
 # ── customer enquiry ────────────────────────────────────────────────────
@@ -119,6 +154,8 @@ def enquiry():
     form, errors = {}, []
     if request.method == "POST":
         form, errors = read_event_form(request.form)
+        if not errors and (err := check_has_mains({}, form, [])):
+            errors.append(err)
         if not errors:
             ev = db.create_event(form)
             return redirect(url_for("organiser", token=ev["admin_token"], new=1))
@@ -139,7 +176,7 @@ def organiser(token):
     ev = organiser_event(token)
     join_url = url_for("join", code=ev["public_code"], _external=True)
     shared_qty = {l["item_id"]: l["qty"] for l in ev["shared"]}
-    return render_template("organiser.html", **event_ctx(ev), join_url=join_url, is_new=request.args.get("new"),
+    return render_template("organiser.html", **event_ctx(ev), join_url=join_url, is_new=request.args.get("new"), open_details=bool(request.args.get("edit")),
                            share_items=menu.share_items(ev), shared_qty=shared_qty,
                            menu_choices=group_items(menu.person_items(ev, apply_hidden=False)),
                            min_date=now_hk().strftime("%Y-%m-%d"))
@@ -151,9 +188,7 @@ def set_mode(token):
     mode = request.form.get("mode")
     if mode in ("organise", "direct"):
         db.update_event(ev["id"], mode=mode)
-    if mode == "direct":
-        return redirect(url_for("organiser_add", token=token))
-    return redirect(url_for("organiser", token=token) + "#share")
+    return redirect(url_for("organiser", token=token) + ("#table" if mode == "direct" else "#mode"))
 
 
 @app.post("/o/<token>/details")
@@ -163,12 +198,15 @@ def update_details(token):
         flash("Changes are closed for this order. Please contact us directly.", "error")
         return redirect(url_for("organiser", token=token))
     data, errors = read_event_form(request.form)
+    hidden = read_hidden_items(request.form, ev, data) if not errors else []
+    if not errors and (err := check_has_mains(ev, data, hidden)):
+        errors.append(err)
     if errors:
         for e in errors:
             flash(e, "error")
-    else:
-        db.update_event(ev["id"], **data)
-        flash("Event details updated.", "ok")
+        return redirect(url_for("organiser", token=token, edit=1) + "#details")
+    db.update_event(ev["id"], hidden_items_json=json.dumps(hidden), **data)
+    flash("Event details & menu saved. Orders already placed are kept as they are.", "ok")
     return redirect(url_for("organiser", token=token))
 
 
@@ -178,36 +216,6 @@ def group_items(items):
     for i in items:
         out.setdefault(i["shop"], {}).setdefault(i["category"], []).append(i)
     return [(menu.SHOPS[s], list(cats.items())) for s, cats in out.items()]
-
-
-@app.post("/o/<token>/menu")
-def update_menu_settings(token):
-    ev = organiser_event(token)
-    if is_locked(ev):
-        flash("Changes are closed for this order.", "error")
-        return redirect(url_for("organiser", token=token))
-    scope = request.form.get("menu_scope", "all")
-    shop = request.form.get("shop_scope", "all")
-    scope = scope if scope in ("all", "catering", "regular") else "all"
-    shop = shop if shop in ("all", "sevens", "kuro") else "all"
-    try:
-        budget = float(request.form.get("budget") or 0) or None
-    except ValueError:
-        budget = None
-    probe = {**ev, "menu_scope": scope, "shop_scope": shop}
-    in_scope = [i["id"] for i in menu.person_items(probe, apply_hidden=False)]
-    if request.form.get("items_submitted"):
-        shown = set(request.form.getlist("show_item"))
-        hidden = [i for i in in_scope if i not in shown]
-    else:
-        hidden = [i for i in ev["hidden_items"] if i in in_scope]
-    probe["hidden_items"] = hidden
-    if not any(i["kind"] == "main" for i in menu.person_items(probe)):
-        flash("That would leave no mains to choose from, so nothing was changed.", "error")
-        return redirect(url_for("organiser", token=token) + "#menu")
-    db.set_event_menu(ev["id"], scope, shop, budget, hidden)
-    flash("Menu settings saved. Orders already placed are kept as they are.", "ok")
-    return redirect(url_for("organiser", token=token) + "#menu")
 
 
 @app.post("/o/<token>/shared")

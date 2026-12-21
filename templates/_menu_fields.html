@@ -1,0 +1,22 @@
+{# Menu & budget fields, shared by the enquiry form and the organiser's event details. `v` = form values or event. #}
+<div class="grid2">
+  <div>
+    <label>Menu</label>
+    <select name="menu_scope">
+      {% for val, l in [('all', 'Catering + regular menu'), ('catering', 'Catering menu only 到會菜單'), ('regular', 'Regular menu only 日常菜單')] %}
+      <option value="{{ val }}" {{ 'selected' if (v.menu_scope or 'all') == val }}>{{ l }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label>Brands</label>
+    <select name="shop_scope">
+      {% for val, l in [('all', 'SEVENS + KURO KARE'), ('sevens', 'SEVENS only'), ('kuro', 'KURO KARE only')] %}
+      <option value="{{ val }}" {{ 'selected' if (v.shop_scope or 'all') == val }}>{{ l }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label>Budget per person (HKD)</label>
+    <input name="budget" type="number" min="0" step="1" inputmode="numeric" placeholder="No limit"
+           value="{{ (v.budget_per_person|int) if v.budget_per_person else '' }}">
+  </div>
+</div>

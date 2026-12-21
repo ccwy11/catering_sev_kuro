@@ -31,6 +31,8 @@
     <div><label>Phone / WhatsApp <span class="req">*</span></label><input name="phone" type="tel" value="{{ form.phone or '' }}" autocomplete="tel" required></div>
   </div>
   <label>Email</label><input name="email" type="email" value="{{ form.email or '' }}" autocomplete="email">
+  <h3 class="form-h">Menu &amp; budget <span class="zh-h">菜單及預算</span> <span class="muted small" style="font-weight:400">optional, you can change it later</span></h3>
+  {% with v = form %}{% include "_menu_fields.html" %}{% endwith %}
   <label>Anything we should know?</label>
   <textarea name="notes" placeholder="Allergies, access instructions, receipt details…">{{ form.notes or '' }}</textarea>
   <p class="small muted">Orders close {{ CUTOFF_HOURS }} hours before delivery. No payment is taken on this site.</p>

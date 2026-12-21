@@ -87,7 +87,7 @@
   {% if not locked %}<div class="warn">⚠ Still open: customers can change orders until {{ cutoff|dt }}. Reprint after the cut-off.</div>{% endif %}
   {% if changed_after_confirm %}<div class="warn">⚠ Orders changed after the customer confirmed.</div>{% endif %}
 
-  <h2>Packing list</h2>
+  <h2>Bag assembly · all brands</h2>
   <table>
     <thead><tr><th style="width:44px">#</th><th>Name</th><th>Items</th><th class="price" style="width:60px">Price</th><th style="width:40px">Packed</th></tr></thead>
     <tbody>
@@ -155,6 +155,22 @@
     {% endif %}
   </div>
   {% endif %}
+
+  <h2>{{ s.shop.label }} packing list · by bag number</h2>
+  <table>
+    <thead><tr><th style="width:44px">Bag</th><th style="width:140px">Name</th><th>{{ s.shop.label }} items for this bag</th><th style="width:40px">Done</th></tr></thead>
+    <tbody>
+    {% for o in orders %}{% set mine = o.lines|selectattr('shop', 'equalto', sid)|list %}{% if mine %}
+      <tr><td class="no">{{ '%02d' % o.pickup_no }}</td><td><b>{{ o.person_name }}</b></td>
+        <td>{% for l in mine %}<div>{{ l.name }}{% if l.name_zh %} <span class="opts">{{ l.name_zh }}</span>{% endif %}{% if l.options %} <span class="opts">— {{ option_text(l) }}</span>{% endif %}</div>{% endfor %}
+          {% if o.note %}<div style="font-weight:700">📝 {{ o.note }}</div>{% endif %}</td>
+        <td><span class="box"></span></td></tr>
+    {% endif %}{% endfor %}
+    {% for l in shared if l.shop == sid %}
+      <tr><td class="no" style="font-size:11px">TABLE</td><td><b>For sharing</b></td><td>{{ l.qty }} × {{ l.name }} <span class="opts">{{ l.name_zh }}</span></td><td><span class="box"></span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
 
   {% set notes = [] %}{% for o in orders if o.note and sid in (o.lines|map(attribute='shop')|list) %}{% set _ = notes.append(o) %}{% endfor %}
   {% if notes %}

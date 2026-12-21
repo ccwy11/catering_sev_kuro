@@ -84,6 +84,14 @@ textarea { min-height: 70px; resize: vertical; }
 .flash.ok { background: var(--sevens-soft); color: #1d5a37; }
 .flash.error { background: var(--accent-soft); color: #9a2614; }
 
+.toasts { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 50; width: min(560px, 92vw); }
+.toasts .flash { box-shadow: 0 8px 30px rgba(0,0,0,.18); display: flex; gap: 10px; align-items: flex-start; font-weight: 600; }
+.toasts .flash button { margin-left: auto; border: 0; background: none; font-size: 20px; line-height: 1; cursor: pointer; color: inherit; }
+.form-h { margin: 22px 0 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+.menu-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.menu-chips span { font-size: 12.5px; background: #f4efe7; border-radius: 999px; padding: 3px 10px; }
+.choice button.on { border-color: var(--accent); background: var(--accent-soft); }
+.choice button.on b::after { content: " ✓"; color: var(--accent); }
 .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--line); }
 .pill.open { background: #fff3cf; color: #7a5a00; }
 .pill.confirmed { background: var(--sevens-soft); color: #1d5a37; }
@@ -208,5 +216,10 @@ dialog::backdrop { background: rgba(30, 20, 10, .45); }
   h1 { font-size: 25px; }
   .grid2, .choice, .steps { grid-template-columns: 1fr; }
   .orders .hide-sm { display: none; }
+  .orders thead { display: none; }
+  .orders tr { display: grid; grid-template-columns: 46px 1fr; gap: 4px 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .orders td { border: 0; padding: 0; }
+  .orders td:first-child { grid-row: span 3; }
+  .orders td:last-child { grid-column: 2; }
   .topbar .sub { display: none; }
 }

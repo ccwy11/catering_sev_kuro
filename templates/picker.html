@@ -51,4 +51,4 @@
   'joinCode': (ev.public_code if not as_organiser and not order else None),
 }|tojson }}</script>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='picker.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='picker.js', v=STATIC_V) }}"></script>{% endblock %}
